@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Cassata - Round Table Live</title>
+        <style>
+        body { font-family: system-ui, sans-serif; padding: 20px; background-color: #1e1e2e; color: #cdd6f4; margin: 0; }
+        .container { max-width: 900px; margin: 0 auto; }
+        
+        .setup-box { background: #313244; padding: 20px; border-radius: 8px; margin-bottom: 20px; text-align: center; }
+        input, button { padding: 10px; margin: 5px; border-radius: 5px; border: none; font-size: 16px; }
+        input { background: #181825; color: white; }
+        button { background: #89b4fa; color: #1e1e2e; font-weight: bold; cursor: pointer; }
+        button:hover { background: #b4befe; }
+        button:disabled { background: #585b70; cursor: not-allowed; opacity: 0.5; }
+
+        #game-board { display: none; }
+        
+        /* Top HUD */
+        .hud { display: flex; justify-content: space-between; background: #313244; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
+        .hukum-box { background: #f9e2af; color: #1e1e2e; padding: 8px 15px; border-radius: 4px; font-weight: bold; font-size: 18px; }
+        
+        /* --- ROUND TABLE ARENA --- */
+        .arena { display: grid; grid-template-columns: 1fr 2fr 1fr; grid-template-rows: auto 300px auto; gap: 10px; align-items: center; justify-items: center; margin: 30px 0; }
+        
+        .player-avatar { background: #313244; padding: 10px 20px; border-radius: 20px; text-align: center; border: 3px solid transparent; transition: all 0.3s ease; }
+        .player-avatar span { display: block; font-size: 12px; color: #a6adc8; }
+        .player-name { font-weight: bold; font-size: 18px; }
+        
+        /* The Glow Effect for Active Turn */
+        .active-turn { border-color: #a6e3a1; box-shadow: 0 0 20px rgba(166, 227, 161, 0.6); transform: scale(1.1); }
+
+        .table-area { grid-column: 2; grid-row: 2; background: #181825; width: 280px; height: 280px; border-radius: 50%; border: 4px solid #45475a; display: flex; align-items: center; justify-content: center; gap: -20px; flex-wrap: wrap; position: relative; }
+        .played-card { background: white; color: black; padding: 15px 10px; border-radius: 8px; text-align: center; width: 50px; height: 75px; font-weight: bold; box-shadow: 0 4px 10px rgba(0,0,0,0.5); z-index: 2; }
+        
+        /* Positioning Avatars */
+        #avatar-top { grid-column: 2; grid-row: 1; }
+        #avatar-left { grid-column: 1; grid-row: 2; }
+        #avatar-right { grid-column: 3; grid-row: 2; }
+        #avatar-bottom { grid-column: 2; grid-row: 3; background: #45475a; }
+
+        /* Hand Area */
+        .hand-area { background: #313244; padding: 20px; border-radius: 8px; }
+        .cards-container { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 15px; }
+        .card-btn { background: white; color: black; border: 2px solid transparent; border-radius: 8px; width: 70px; height: 100px; font-size: 20px; font-weight: bold; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: transform 0.2s; }
+        .card-btn:hover { transform: translateY(-10px); border-color: #89b4fa; }
+        
+        .HEARTS, .DIAMONDS { color: #f38ba8; }
+        .SPADES, .CLUBS { color: #1e1e2e; }
+
+        #log { height: 100px; overflow-y: auto; background: #11111b; padding: 10px; border-radius: 8px; margin-top: 20px; font-family: monospace; font-size: 12px; }
+        .log-sys { color: #f9e2af; } .log-err { color: #f38ba8; }
+    </style>
+    </head>
+    <body>
+        <div class="container">
+            <!-- Setup -->
+            <div id="setup" class="setup-box">
+                <h2>Cassata Table</h2>
+                <input type="text" id="roomId" placeholder="Room ID"
+                    value="room_909">
+                <input type="text" id="playerName" placeholder="Your Name"
+                    value="A">
+                <button onclick="connectToServer()">Join Table</button>
+            </div>
+
+            <!-- Game Board -->
+            <div id="game-board">
+                <div class="hud">
+                    <div style="font-size: 14px;" id="scores-display">Scores
+                        Loading...</div>
+                    <div style="text-align: right;">
+                        <div id="hukum-display" class="hukum-box">Hukum: ❓
+                            Hidden</div>
+                        <button id="open-hukum-btn" onclick="openHukum()"
+                            style="margin-top: 10px; background: #f38ba8; display: none;">Open
+                            Hukum</button>
+                    </div>
+                </div>
+
+                <!-- ROUND TABLE ARENA -->
+                <div class="arena">
+                    <div id="avatar-top" class="player-avatar">
+                        <span>Teammate</span>
+                        <div class="player-name" id="name-top">Waiting...</div>
+                        <span id="cards-top">0 Cards</span>
+                    </div>
+
+                    <div id="avatar-left" class="player-avatar">
+                        <span>Opponent</span>
+                        <div class="player-name" id="name-left">Waiting...</div>
+                        <span id="cards-left">0 Cards</span>
+                    </div>
+
+                    <div class="table-area" id="table-display">
+                        <div style="color: #585b70; position: absolute;">Table
+                            is empty</div>
+                    </div>
+
+                    <div id="avatar-right" class="player-avatar">
+                        <span>Opponent</span>
+                        <div class="player-name"
+                            id="name-right">Waiting...</div>
+                        <span id="cards-right">0 Cards</span>
+                    </div>
+
+                    <div id="avatar-bottom" class="player-avatar">
+                        <span>You</span>
+                        <div class="player-name" id="name-bottom">Me</div>
+                    </div>
+                </div>
+
+                <div class="hand-area">
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center;">
+                        <h3 style="margin:0;">Your Hand</h3>
+                        <button onclick="sortHand()">Sort Cards</button>
+                    </div>
+                    <div class="cards-container" id="hand-display"></div>
+                </div>
+            </div>
+
+            <div id="log"></div>
+        </div>
+
+        <script>
+        let ws;
+        let myCurrentHand = [];
+        let myName = "";
+        const suitSymbols = { "HEARTS": "♥️", "SPADES": "♠️", "DIAMONDS": "♦️", "CLUBS": "♣️" };
+
+        function logMsg(msg, type="log-sys") {
+            const logDiv = document.getElementById('log');
+            logDiv.innerHTML += `<div class="${type}">${msg}</div>`;
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+
+        function connectToServer() {
+            const roomId = document.getElementById('roomId').value;
+            myName = document.getElementById('playerName').value;
+            document.getElementById('name-bottom').innerText = myName;
+            
+            ws = new WebSocket(`ws://localhost:8000/ws/game/${roomId}/${myName}`);
+
+            ws.onopen = () => {
+                document.getElementById('setup').style.display = 'none';
+                document.getElementById('game-board').style.display = 'block';
+                logMsg(`Connected as ${myName}`);
+            };
+
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                if (data.type === "SYSTEM") logMsg(`[SYS] ${data.message}`);
+                if (data.type === "ERROR") alert(data.message); 
+                if (data.type === "GAME_STATE_UPDATE") renderGameState(data.state);
+            };
+        }
+
+        function renderGameState(state) {
+            // HUD
+            document.getElementById('hukum-display').innerText = state.hukum_status.is_opened 
+                ? `Hukum: ${suitSymbols[state.hukum_status.suit]} ${state.hukum_status.suit}` 
+                : "Hukum: ❓ Hidden";
+            
+            document.getElementById('scores-display').innerText = 
+                `Team 1 (Mendhi: ${state.scores.team1.mendhi}, Utari: ${state.scores.team1.utari}) \n` +
+                `Team 2 (Mendhi: ${state.scores.team2.mendhi}, Utari: ${state.scores.team2.utari})`;
+
+            // Map Opponents to Table Seats (Left, Top, Right)
+            const opponents = Object.keys(state.opponent_card_counts);
+            if(opponents.length === 3) {
+                document.getElementById('name-left').innerText = opponents[0];
+                document.getElementById('cards-left').innerText = `${state.opponent_card_counts[opponents[0]]} Cards`;
+                
+                document.getElementById('name-top').innerText = opponents[1];
+                document.getElementById('cards-top').innerText = `${state.opponent_card_counts[opponents[1]]} Cards`;
+                
+                document.getElementById('name-right').innerText = opponents[2];
+                document.getElementById('cards-right').innerText = `${state.opponent_card_counts[opponents[2]]} Cards`;
+            }
+
+            // Glow the Turn Indicator
+            const turnPlayer = state.current_turn_player;
+            document.querySelectorAll('.player-avatar').forEach(el => el.classList.remove('active-turn'));
+            
+            if(turnPlayer === myName) document.getElementById('avatar-bottom').classList.add('active-turn');
+            else if(turnPlayer === document.getElementById('name-left').innerText) document.getElementById('avatar-left').classList.add('active-turn');
+            else if(turnPlayer === document.getElementById('name-top').innerText) document.getElementById('avatar-top').classList.add('active-turn');
+            else if(turnPlayer === document.getElementById('name-right').innerText) document.getElementById('avatar-right').classList.add('active-turn');
+
+            // Table Cards
+            const tableDiv = document.getElementById('table-display');
+            tableDiv.innerHTML = state.table.length === 0 ? '<div style="color: #585b70; position: absolute;">Table is empty</div>' : '';
+            state.table.forEach(play => {
+                tableDiv.innerHTML += `
+                    <div class="played-card ${play.card.suit}">
+                        <span style="font-size:10px;">${play.player_id}</span>
+                        ${play.card.rank}<br>${suitSymbols[play.card.suit]}
+                    </div>
+                `;
+            });
+
+            // Hand & Hukum Button Logic
+            myCurrentHand = state.my_hand;
+            renderHandUI();
+
+            const hukumBtn = document.getElementById('open-hukum-btn');
+            const hasUtariSuit = myCurrentHand.some(c => c.suit === state.utari_suit);
+            
+            if (state.my_turn && state.utari_suit && !hasUtariSuit && !state.hukum_status.is_opened) {
+                hukumBtn.disabled = false;
+                hukumBtn.style.display = "inline-block";
+            } else {
+                hukumBtn.disabled = true;
+                hukumBtn.style.display = "none";
+            }
+        }
+
+        function renderHandUI() {
+            const handDiv = document.getElementById('hand-display');
+            handDiv.innerHTML = '';
+            myCurrentHand.forEach(card => {
+                const btn = document.createElement('button');
+                btn.className = `card-btn ${card.suit}`;
+                btn.innerHTML = `<div>${card.rank}</div><div>${suitSymbols[card.suit]}</div>`;
+                btn.onclick = () => playCard(card);
+                handDiv.appendChild(btn);
+            });
+        }
+
+        function playCard(cardObj) { ws.send(JSON.stringify({ action: "PLAY_CARD", card: cardObj })); }
+        function openHukum() { ws.send(JSON.stringify({ action: "OPEN_HUKUM" })); }
+
+        function sortHand() {
+            const suitOrder = { 'HEARTS': 1, 'SPADES': 2, 'DIAMONDS': 3, 'CLUBS': 4 };
+            myCurrentHand.sort((a, b) => {
+                if (suitOrder[a.suit] !== suitOrder[b.suit]) return suitOrder[a.suit] - suitOrder[b.suit];
+                return b.value - a.value; 
+            });
+            renderHandUI();
+        }
+    </script>
+    </body>
+</html>
