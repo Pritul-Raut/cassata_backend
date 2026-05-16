@@ -100,6 +100,10 @@ class ConnectionManager:
 
 manager = ConnectionManager()
 
+@app.get("/")
+async def initial():
+    return {"message": "backend is running"}
+
 @app.websocket("/ws/game/{room_id}/{player_name}")
 async def websocket_endpoint(websocket: WebSocket, room_id: str, player_name: str):
     
